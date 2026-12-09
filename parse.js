@@ -52,7 +52,7 @@
   const FIELDS = {
     time: ['tid'], week: ['uke'], drink: ['drikk', 'navn pa drikk'], brand: ['merke'],
     price: ['pris kr', 'pris'], ml: ['storrelse ml', 'størrelse ml', 'ml'], tester: ['testperson', 'navn'],
-    taste: ['smak'], value: ['smak vs pris', 'verdi'], notes: ['kommentar'], photo: ['bilde']
+    taste: ['smak'], value: ['smak vs pris', 'verdi'], notes: ['kommentar'], photo: ['bilde'], source: ['kilde']
   };
 
   // rader fra regnearket -> én rad per vurdering
@@ -69,7 +69,7 @@
       drink: String(get(r, 'drink') || '').trim().slice(0, 80), brand: String(get(r, 'brand') || '').trim().slice(0, 60),
       price: toNum(get(r, 'price')), ml: toNum(get(r, 'ml')), name: String(get(r, 'tester') || '').trim().slice(0, 40) || 'Anonym',
       taste: score(get(r, 'taste')), value: score(get(r, 'value')), note: String(get(r, 'notes') || '').trim().slice(0, 300),
-      photo: imageUrl(get(r, 'photo'))
+      photo: imageUrl(get(r, 'photo')), arkiv: /^arkiv/i.test(String(get(r, 'source') || '').trim())
     })).filter(x => x.drink && (x.taste != null || x.value != null));
   }
 

@@ -55,7 +55,10 @@
   const badgesOf = p => ALL.map(([key, icon, name, how, f, goal]) => { const v = f(p) || 0; return {key, icon, name, how, goal, have: Math.min(v, goal), done: v >= goal}; });
 
   // ---------- statistikk per person ----------
+  // Tester importert fra den interne smakingen (Kilde = arkiv) teller på drikkene, men ikke på badges, poeng og kåringer av personer
+  const live = rs => (rs || []).filter(r => !r.arkiv);
   function peopleStats(ratings) {
+    ratings = live(ratings);
     const rs = ratings.filter(r => r.name && r.name !== 'Anonym');
     const byDrink = new Map(), firstTime = new Map(), groupSize = new Map();
     for (const r of rs) {
@@ -126,6 +129,7 @@
     return vals.filter(x => x.v === best).map(x => x.p);
   };
   function pointsIn(ratings, prefix) {
+    ratings = live(ratings);
     const m = new Map();
     for (const r of ratings) if (r.name && r.name !== 'Anonym' && String(r.time).startsWith(prefix)) {
       const k = nk(r.name), c = m.get(k) || {name: r.name, pts: 0};
@@ -138,11 +142,13 @@
   const prevMonth = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth() - 1, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
   const monthName = ymStr => { const [y, m] = ymStr.split('-').map(Number); return `${MND[m - 1]} ${y}`; };
   function yearWinners(ratings) {
+    ratings = live(ratings);
     const now = new Date().getFullYear();
     const years = [...new Set(ratings.map(r => +String(r.time).slice(0, 4)).filter(y => y && y < now))].sort((a, b) => b - a);
     return years.map(y => ({year: y, people: pointsIn(ratings, String(y))})).filter(x => x.people.length);
   }
   function titles(ratings, ps) {
+    ratings = live(ratings);
     const out = [];
     const add = (icon, title, people, sub) => { if (people.length) out.push({icon, title, people, sub}); };
     add('🚜', 'Boksmaskinen', leaders(ps, p => p.n), p => `${p.n} tester`);
@@ -244,12 +250,14 @@
   const badgeHtml = (b, showProgress) => `<div class="bdg${b.done ? ' on' : ''}" title="${esc(b.how)}"><span class="bi" aria-hidden="true">${b.icon}</span><span style="flex:1;min-width:0"><b>${esc(b.name)}</b><small>${esc(b.how)}${showProgress && !b.done ? ` · ${b.have} av ${b.goal}` : ''}</small>${showProgress && !b.done && b.goal > 1 ? `<div class="pr"><i style="width:${Math.round(b.have / b.goal * 100)}%"></i></div>` : ''}</span></div>`;
 
   function avatarHtml(name, ratings, cls = '') {
+    ratings = live(ratings);
     const wins = yearWinners(ratings).filter(w => w.people.some(p => nk(p.name) === nk(name)));
     const yr = wins.length ? `<span class="tro">’${String(wins[0].year).slice(2)}</span>` : '';
     return `<span class="av${yr ? ' yr' : ''} ${cls}">${esc(initials(name))}${yr}</span>`;
   }
 
   function openProfile(name, ratings) {
+    ratings = live(ratings);
     const ps = peopleStats(ratings), p = ps.find(x => x.key === nk(name));
     if (!p) return;
     const bs = badgesOf(p), done = bs.filter(b => b.done);
@@ -261,6 +269,7 @@
   }
 
   function openInfo(ratings) {
+    ratings = live(ratings);
     const ps = peopleStats(ratings);
     const count = key => ps.filter(p => badgesOf(p).find(b => b.key === key).done).length;
     const yw = yearWinners(ratings);
@@ -355,6 +364,7 @@
 
   // Feiring når du har låst opp noe nytt siden sist du var innom
   function celebrateNew(ratings) {
+    ratings = live(ratings);
     let me = ''; try { me = localStorage.getItem('ed-me') || ''; } catch {}
     if (!me) return;
     const p = peopleStats(ratings).find(x => x.key === nk(me)); if (!p) return;
@@ -372,6 +382,7 @@
 
   // Vises én gang per måned når forrige måned har en vinner
   function monthReveal(ratings) {
+    ratings = live(ratings);
     const pm = prevMonth(), w = pointsIn(ratings, pm);
     if (!w.length) return false;
     try { if (localStorage.getItem('ed-month-seen') === pm) return false; localStorage.setItem('ed-month-seen', pm); } catch { return false; }
