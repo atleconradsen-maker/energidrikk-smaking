@@ -48,6 +48,8 @@ nav.bnav a.on{color:var(--gold);background:none}
 nav.bnav a.plus{justify-self:center;margin-top:-26px;width:62px;height:62px;border-radius:50%;background:var(--gold);color:var(--ink-on-gold);display:grid;place-items:center;box-shadow:0 0 0 5px var(--bg);padding:0;min-height:0}
 nav.bnav a.plus:active{transform:scale(.95)}
 .hidden{display:none!important}
+.priv .sec-h .me,.priv .like,.priv .lk>svg,.priv .lk>span:not(.more),.priv [data-share-site],.priv .ptag-hide{display:none!important}
+.ptag{display:inline-block;margin-left:6px;vertical-align:middle;font-family:Inter,sans-serif;font-size:9px;font-weight:800;letter-spacing:1px;color:#1a1408;background:var(--gold);border-radius:6px;padding:3px 5px;font-style:normal;line-height:1.2;position:relative;top:-2px}
 
 /* header */
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
@@ -256,13 +258,17 @@ footer{font-size:13px;color:#7489b8;border-top:1px solid var(--line);padding-top
   <a href="#alle" data-s="alle"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8l1 2v14l-1 2H8l-1-2V5z"/><path d="M13 9l-2.5 3.5h3L11 16"/></svg>Drikker</a>
   <a href="#" data-badges><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/></svg>Badges</a>
 </div></nav>
-<script src="config.js?v=2026-12-09b"></script>
-<script src="qr.js?v=2026-12-09b"></script>
-<script src="parse.js?v=2026-12-09b"></script>
-<script src="badges.js?v=2026-12-09b"></script>
+<script src="config.js?v=2026-12-17a"></script>
+<script src="qr.js?v=2026-12-17a"></script>
+<script src="parse.js?v=2026-12-17a"></script>
+<script src="badges.js?v=2026-12-17a"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
+// Samme kode brukes av den åpne siden og panelsiden (PRIVATE i config.js): panelsiden har ikke likes og deling
+const CFG = window.EDConfig || {}, PRIV = !!CFG.PRIVATE;
+if (PRIV) document.documentElement.classList.add('priv');
+if (PRIV) { const h = document.querySelector('.brand .h'); if (h) h.insertAdjacentHTML('beforeend', '<em class="ptag">PANELET</em>'); }
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TESTERS = ['Itrat Zishan', 'Tobias Frost', 'Atle Conradsen', 'Truls Blingø'];
 const quote = t => t.notes.length ? `«${esc(t.notes[0].text)}»${t.notes[0].name ? ' – ' + esc(t.notes[0].name.split(' ')[0]) : ''}` : '';
@@ -482,6 +488,7 @@ async function shareLink(title, text, url) {
   copyQuiet(text + ' ' + url); toast('Lenken er kopiert.');
 }
 function renderDel() {
+  if (PRIV) { $('#del').innerHTML = ''; return; }
   const url = siteBase();
   $('#del').innerHTML = `<div class="sharecard">
     <img class="qr" src="${qrData(url, 396)}" alt="QR-kode til ENERGY LAB">
@@ -490,6 +497,7 @@ function renderDel() {
       <div class="btns"><button type="button" class="btn gold" data-share-site>Del siden</button><button type="button" class="btn" data-copy="${esc(url)}">Kopier lenke</button></div></div></div>`;
 }
 function shareBlock(d) {
+  if (PRIV) return '';
   const url = drinkUrl(d.key);
   return `<div class="shr"><img src="${qrData(url, 276)}" alt="QR-kode til ${esc(d.drink)}">
     <div style="flex:1;min-width:0"><b>Del ${esc(d.drink)}</b><div style="color:var(--muted);font-size:13px;margin-top:2px">Vis QR-koden, eller del et ferdig bilde med score og lenke.</div>
@@ -567,6 +575,7 @@ async function openStory(key) {
 const NEWS_KEY = 'ed-nytt-2026-11-27';
 function seenNews() { try { localStorage.setItem(NEWS_KEY, '1'); } catch {} }
 function showNews(after) {
+  if (PRIV) return false;
   try { if (localStorage.getItem(NEWS_KEY)) return false; } catch { return false; }
   seenNews();
   const row = (i, b, t) => `<div style="display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px"><span style="font-size:26px;width:34px;text-align:center;flex:0 0 auto">${i}</span><span><b>${b}</b><br><span style="color:var(--muted);font-size:13px">${t}</span></span></div>`;
@@ -641,8 +650,8 @@ async function load() {
   if (loading) return; loading = true;
   const nb = $('#notice'), id = (window.EDConfig || {}).SHEET_ID;
   try {
-    const rows = await EDParse.loadSheet(id, 'Tester');
-    const likeRows = await EDParse.loadSheet(id, 'Likes').catch(() => (readCache() || {}).likes || []);
+    const rows = await EDParse.loadSheet(id, CFG.SHEET_NAME || 'Tester');
+    const likeRows = PRIV ? [] : await EDParse.loadSheet(id, 'Likes').catch(() => (readCache() || {}).likes || []);
     try { localStorage.setItem('ed-cache', JSON.stringify({rows, likes: likeRows})); } catch {}
     const sig = JSON.stringify([rows, likeRows]);
     if (sig !== lastSig) { lastSig = sig; apply(rows, likeRows); render(); if (!hashOpened) { hashOpened = true; openFromHash(); } }

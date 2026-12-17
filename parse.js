@@ -55,9 +55,48 @@
     taste: ['smak'], value: ['smak vs pris', 'verdi'], notes: ['kommentar'], photo: ['bilde'], source: ['kilde']
   };
 
+
+  // Panelarket: én rad per drikk med kolonnene «Navn – Smak» og «Navn – Smak vs pris» per tester.
+  // Gjøres om til samme format som det åpne arket: én rad per tester.
+  function wideToLong(rows) {
+    const H = rows[0].map(h => String(h || '').trim()), N = H.map(norm);
+    if (N.some(h => h === 'testperson')) return rows;
+    const testers = new Map();
+    H.forEach((h, i) => {
+      const m = /^(.+?)\s*[–—-]\s*(smak vs\.? pris|verdi|smak)\s*$/i.exec(h); if (!m) return;
+      const n = m[1].trim(); if (!testers.has(n)) testers.set(n, {n, s: -1, v: -1});
+      if (/^smak$/i.test(m[2])) testers.get(n).s = i; else testers.get(n).v = i;
+    });
+    if (!testers.size) return rows;
+    const c = (...names) => N.findIndex(h => names.some(x => h === x || h.startsWith(x)));
+    const iY = c('ar', 'år'), iW = c('uke'), iD = c('drikk'), iB = c('merke'), iP = c('pris'), iS = c('storrelse', 'størrelse'), iK = c('kommentar'), iI = c('bilde');
+    const out = [['Tid', 'Uke', 'Drikk', 'Merke', 'Pris (kr)', 'Størrelse (ml)', 'Testperson', 'Smak', 'Smak vs pris', 'Kommentar', 'Bilde']];
+    const perWeek = {};
+    rows.slice(1).forEach(r => {
+      const g = i => i >= 0 ? String(r[i] ?? '').trim() : '';
+      const type = g(iD), brand = g(iB); if (!type) return;
+      const drink = brand && !norm(type).startsWith(norm(brand)) ? brand + ' ' + type : type;
+      const y = Math.round(toNum(g(iY)) || new Date().getFullYear()), w = Math.round(toNum(g(iW)) || 0);
+      let time = '';
+      if (w) { // mandag i ISO-uka kl. 12, ett minutt per drikk så rekkefølgen holdes
+        const j4 = new Date(Date.UTC(y, 0, 4)), mon = new Date(j4.getTime() - ((j4.getUTCDay() + 6) % 7) * 864e5 + (w - 1) * 7 * 864e5);
+        const k = y + '-' + w; perWeek[k] = (perWeek[k] || 0) + 1;
+        time = mon.toISOString().slice(0, 10) + ' 12:' + String(perWeek[k]).padStart(2, '0');
+      }
+      const size = toNum(g(iS)), ml = size != null && size > 0 && size <= 100 ? size * 10 : size;
+      const who = [...testers.values()].filter(t => (t.s >= 0 && g(t.s) !== '') || (t.v >= 0 && g(t.v) !== ''));
+      // fellesskommentaren vises én gang, på den som skriver dem inn (NOTE_BY i config.js) eller første tester
+      const nb = norm((typeof self !== 'undefined' && self.EDConfig || {}).NOTE_BY), noteOn = who.find(t => norm(t.n) === nb) || who[0];
+      for (const t of who)
+        out.push([time, w ? `${y}-W${String(w).padStart(2, '0')}` : '', drink, brand, g(iP), ml ?? '', t.n, t.s >= 0 ? g(t.s) : '', t.v >= 0 ? g(t.v) : '', t === noteOn ? g(iK) : '', g(iI)]);
+    });
+    return out;
+  }
+
   // rader fra regnearket -> én rad per vurdering
   function rowsToRatings(rows) {
     if (!rows.length) return [];
+    rows = wideToLong(rows);
     const head = rows[0].map(norm), idx = {}, used = new Set();
     for (const [k, names] of Object.entries(FIELDS)) {
       const i = head.findIndex((h, j) => !used.has(j) && names.map(norm).includes(h));
@@ -152,6 +191,6 @@
     return csvToRows(text);
   }
 
-  const api = { csvToRows, loadSheet, cid, drinkKey, similarDrink, imageUrl, gvizToRows, rowsToRatings, jsonToRatings, toDrinks };
+  const api = { wideToLong, csvToRows, loadSheet, cid, drinkKey, similarDrink, imageUrl, gvizToRows, rowsToRatings, jsonToRatings, toDrinks };
   root.EDParse = api;
 })(typeof self !== 'undefined' ? self : this);
